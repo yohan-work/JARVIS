@@ -6,13 +6,14 @@ import pyautogui
 import os
 import mediapipe as mp
 from pathlib import Path
+import subprocess
 
 class JarvisHandControl:
     def __init__(self, config_path="config.yaml"):
         # 설정 로드
         with open(config_path, "r", encoding="utf-8") as f:
             self.config = yaml.safe_load(f)
-        
+         
         # MediaPipe Hands 초기화
         self.mp_hands = mp.solutions.hands
         self.hands = self.mp_hands.Hands(
@@ -30,6 +31,9 @@ class JarvisHandControl:
         
         # 제스처 명령 매핑
         self.gestures = self.config["gestures"]
+        
+        # 앱 경로
+        self.apps = self.config["apps"]
         
         # UI 초기화
         self.setup_ui()
@@ -49,6 +53,17 @@ class JarvisHandControl:
         for gesture, info in self.gestures.items():
             st.sidebar.write(f"• {info['name']} ({gesture}): {info['command']}")
     
+    def launch_app(self, app_name):
+        """앱 실행"""
+        if app_name in self.apps:
+            try:
+                subprocess.run(["open", self.apps[app_name]], check=True)
+                return True
+            except subprocess.CalledProcessError:
+                st.error(f"{app_name} 실행 중 오류가 발생했습니다.")
+                return False
+        return False
+    
     def execute_command(self, gesture):
         """제스처에 매핑된 명령 실행"""
         if gesture not in self.gestures:
@@ -60,6 +75,12 @@ class JarvisHandControl:
         for action in actions:
             if isinstance(action, list):
                 pyautogui.hotkey(*action)
+            elif action == "launch_vscode":
+                self.launch_app("vscode")
+            elif action == "launch_browser":
+                self.launch_app("browser")
+            elif action == "launch_terminal":
+                self.launch_app("terminal")
             elif action == "system_start":
                 st.success("시스템이 시작되었습니다!")
             else:
@@ -97,6 +118,8 @@ class JarvisHandControl:
                 thumb_tip = landmarks[4]
                 index_tip = landmarks[8]
                 middle_tip = landmarks[12]
+                ring_tip = landmarks[16]
+                pinky_tip = landmarks[20]
                 
                 # 주먹 (모든 손가락이 접혀있음)
                 if all(landmarks[i][1] > landmarks[i-2][1] for i in [8, 12, 16, 20]):
@@ -114,6 +137,16 @@ class JarvisHandControl:
                 elif (landmarks[8][1] < landmarks[6][1] and
                       all(landmarks[i][1] > landmarks[i-2][1] for i in [12, 16, 20])):
                     gesture = "point"
+                # L자 모양 (검지와 엄지만 펴져있음)
+                elif (landmarks[8][1] < landmarks[6][1] and
+                      landmarks[4][0] < landmarks[3][0] and
+                      all(landmarks[i][1] > landmarks[i-2][1] for i in [12, 16, 20])):
+                    gesture = "l_shape"
+                # OK 사인 (엄지와 검지가 둥글게 만나고 나머지 손가락은 펴짐)
+                elif (np.linalg.norm(np.array([thumb_tip[0], thumb_tip[1]]) - 
+                                   np.array([index_tip[0], index_tip[1]])) < 0.1 and
+                      all(landmarks[i][1] < landmarks[i-2][1] for i in [12, 16, 20])):
+                    gesture = "ok_sign"
                 
         return frame, gesture
     

@@ -11,24 +11,30 @@ gestures:
     voice_feedback: "명령 실행"
     actions:
       - ["right"] # 다음 슬라이드
-  point: # 👉 가리키기
+  point: # 👉 손가락 가리키기
     name: "선택"
     command: "select"
     voice_feedback: "선택 완료"
     actions:
       - ["alt", "tab"] # 창 전환
-  peace: # 🤟 V자
-    name: "시작"
-    command: "start"
-    voice_feedback: "시스템 시작"
+  peace: # ✌️ V자
+    name: "VSCode 실행"
+    command: "start_vscode"
+    voice_feedback: "VS Code 실행"
     actions:
-      - "system_start"
-  wave: # 👋 흔들기
-    name: "종료"
-    command: "exit"
-    voice_feedback: "시스템 종료"
+      - "launch_vscode"
+  l_shape: # 👆 L자 모양
+    name: "브라우저 실행"
+    command: "start_browser"
+    voice_feedback: "브라우저 실행"
     actions:
-      - ["ctrl", "w"] # 창 닫기
+      - "launch_browser"
+  ok_sign: # 👌 OK 사인
+    name: "터미널 실행"
+    command: "start_terminal"
+    voice_feedback: "터미널 실행"
+    actions:
+      - "launch_terminal"
 
 # YOLOv8 설정
 model:
@@ -46,3 +52,9 @@ ui:
   title: "JARVIS Hand Control System"
   theme: "dark"
   camera_window_size: [640, 480]
+
+# 앱 실행 경로 설정
+apps:
+  vscode: "/Applications/Visual Studio Code.app"
+  browser: "/Applications/Google Chrome.app" # 또는 Safari.app
+  terminal: "/System/Applications/Utilities/Terminal.app"
