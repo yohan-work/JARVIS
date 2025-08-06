@@ -1,0 +1,48 @@
+gestures:
+  fist: # ✊ 주먹
+    name: "정지"
+    command: "stop"
+    voice_feedback: "명령 정지"
+    actions:
+      - "space" # 재생 정지
+  palm: # ✋ 손바닥
+    name: "실행"
+    command: "execute"
+    voice_feedback: "명령 실행"
+    actions:
+      - ["right"] # 다음 슬라이드
+  point: # 👉 가리키기
+    name: "선택"
+    command: "select"
+    voice_feedback: "선택 완료"
+    actions:
+      - ["alt", "tab"] # 창 전환
+  peace: # 🤟 V자
+    name: "시작"
+    command: "start"
+    voice_feedback: "시스템 시작"
+    actions:
+      - "system_start"
+  wave: # 👋 흔들기
+    name: "종료"
+    command: "exit"
+    voice_feedback: "시스템 종료"
+    actions:
+      - ["ctrl", "w"] # 창 닫기
+
+# YOLOv8 설정
+model:
+  path: "models/yolov8n-hand.pt"
+  confidence: 0.5
+
+# 웹캠 설정
+camera:
+  device: 0
+  width: 640
+  height: 480
+
+# UI 설정
+ui:
+  title: "JARVIS Hand Control System"
+  theme: "dark"
+  camera_window_size: [640, 480]

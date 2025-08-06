@@ -1,0 +1,158 @@
+import cv2
+import numpy as np
+import streamlit as st
+import yaml
+import pyautogui
+import os
+import mediapipe as mp
+from pathlib import Path
+
+class JarvisHandControl:
+    def __init__(self, config_path="config.yaml"):
+        # 설정 로드
+        with open(config_path, "r", encoding="utf-8") as f:
+            self.config = yaml.safe_load(f)
+        
+        # MediaPipe Hands 초기화
+        self.mp_hands = mp.solutions.hands
+        self.hands = self.mp_hands.Hands(
+            static_image_mode=False,
+            max_num_hands=1,
+            min_detection_confidence=0.7,
+            min_tracking_confidence=0.5
+        )
+        self.mp_draw = mp.solutions.drawing_utils
+        
+        # 웹캠 설정
+        self.camera = cv2.VideoCapture(self.config["camera"]["device"])
+        self.camera.set(cv2.CAP_PROP_FRAME_WIDTH, self.config["camera"]["width"])
+        self.camera.set(cv2.CAP_PROP_FRAME_HEIGHT, self.config["camera"]["height"])
+        
+        # 제스처 명령 매핑
+        self.gestures = self.config["gestures"]
+        
+        # UI 초기화
+        self.setup_ui()
+    
+    def setup_ui(self):
+        """Streamlit UI 설정"""
+        st.set_page_config(
+            page_title=self.config["ui"]["title"],
+            layout="wide",
+            initial_sidebar_state="expanded"
+        )
+        
+        st.title(self.config["ui"]["title"])
+        
+        # 사이드바에 제스처 목록 표시
+        st.sidebar.title("인식 가능한 제스처")
+        for gesture, info in self.gestures.items():
+            st.sidebar.write(f"• {info['name']} ({gesture}): {info['command']}")
+    
+    def execute_command(self, gesture):
+        """제스처에 매핑된 명령 실행"""
+        if gesture not in self.gestures:
+            return
+        
+        command_info = self.gestures[gesture]
+        actions = command_info["actions"]
+        
+        for action in actions:
+            if isinstance(action, list):
+                pyautogui.hotkey(*action)
+            elif action == "system_start":
+                st.success("시스템이 시작되었습니다!")
+            else:
+                pyautogui.press(action)
+        
+        # 음성 피드백 (Mac OS)
+        if "voice_feedback" in command_info:
+            os.system(f'say "{command_info["voice_feedback"]}"')
+    
+    def detect_gesture(self, frame):
+        """MediaPipe를 사용하여 손 제스처 감지"""
+        # BGR을 RGB로 변환
+        rgb_frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+        
+        # MediaPipe 처리
+        results = self.hands.process(rgb_frame)
+        
+        gesture = None
+        
+        if results.multi_hand_landmarks:
+            for hand_landmarks in results.multi_hand_landmarks:
+                # 손 랜드마크 그리기
+                self.mp_draw.draw_landmarks(
+                    frame,
+                    hand_landmarks,
+                    self.mp_hands.HAND_CONNECTIONS
+                )
+                
+                # 제스처 분석
+                landmarks = []
+                for lm in hand_landmarks.landmark:
+                    landmarks.append([lm.x, lm.y, lm.z])
+                
+                # 제스처 판단 로직
+                thumb_tip = landmarks[4]
+                index_tip = landmarks[8]
+                middle_tip = landmarks[12]
+                
+                # 주먹 (모든 손가락이 접혀있음)
+                if all(landmarks[i][1] > landmarks[i-2][1] for i in [8, 12, 16, 20]):
+                    gesture = "fist"
+                # 손바닥 (모든 손가락이 펴져있음)
+                elif all(landmarks[i][1] < landmarks[i-2][1] for i in [8, 12, 16, 20]):
+                    gesture = "palm"
+                # V자 (검지와 중지만 펴져있음)
+                elif (landmarks[8][1] < landmarks[6][1] and 
+                      landmarks[12][1] < landmarks[10][1] and
+                      landmarks[16][1] > landmarks[14][1] and
+                      landmarks[20][1] > landmarks[18][1]):
+                    gesture = "peace"
+                # 손가락 가리키기 (검지만 펴져있음)
+                elif (landmarks[8][1] < landmarks[6][1] and
+                      all(landmarks[i][1] > landmarks[i-2][1] for i in [12, 16, 20])):
+                    gesture = "point"
+                
+        return frame, gesture
+    
+    def run(self):
+        """메인 실행 루프"""
+        if not self.camera.isOpened():
+            st.error("웹캠을 열 수 없습니다!")
+            return
+        
+        # 웹캠 화면 표시 영역
+        frame_window = st.image([])
+        status_text = st.empty()
+        
+        try:
+            while True:
+                ret, frame = self.camera.read()
+                if not ret:
+                    st.error("웹캠 프레임을 읽을 수 없습니다!")
+                    break
+                
+                # 손 제스처 감지
+                processed_frame, gesture = self.detect_gesture(frame)
+                
+                # 제스처가 감지되면 명령 실행
+                if gesture:
+                    self.execute_command(gesture)
+                    status_text.success(f"제스처 감지됨: {gesture}")
+                else:
+                    status_text.info("손을 카메라 앞에 보여주세요.")
+                
+                # 프레임 표시
+                frame_window.image(processed_frame, channels="BGR")
+                
+        except Exception as e:
+            st.error(f"오류 발생: {str(e)}")
+        finally:
+            self.camera.release()
+            self.hands.close()
+
+if __name__ == "__main__":
+    app = JarvisHandControl()
+    app.run()
