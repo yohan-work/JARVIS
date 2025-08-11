@@ -7,6 +7,7 @@ import os
 import mediapipe as mp
 from pathlib import Path
 import subprocess
+import time
 
 class JarvisHandControl:
     def __init__(self, config_path="config.yaml"):
@@ -34,6 +35,14 @@ class JarvisHandControl:
         
         # 앱 경로
         self.apps = self.config["apps"]
+        # 앱 표시 이름 (설치 경로나 표시명이 다른 경우 대비)
+        self.app_display_names = {
+            "vscode": "Visual Studio Code",
+            "browser": "Google Chrome",
+            "terminal": "Terminal",
+            "keynote": "Keynote",
+            "music": "Music",
+        }
         
         # UI 초기화
         self.setup_ui()
@@ -55,13 +64,17 @@ class JarvisHandControl:
     
     def launch_app(self, app_name):
         """앱 실행"""
-        if app_name in self.apps:
-            try:
+        try:
+            if app_name in self.apps:
                 subprocess.run(["open", self.apps[app_name]], check=True)
                 return True
-            except subprocess.CalledProcessError:
-                st.error(f"{app_name} 실행 중 오류가 발생했습니다.")
-                return False
+            # 설정에 경로가 없으면 표시 이름으로 시도
+            if app_name in self.app_display_names:
+                subprocess.run(["open", "-a", self.app_display_names[app_name]], check=True)
+                return True
+        except subprocess.CalledProcessError:
+            st.error(f"{app_name} 실행 중 오류가 발생했습니다.")
+            return False
         return False
     
     def execute_command(self, gesture):
@@ -73,18 +86,92 @@ class JarvisHandControl:
         actions = command_info["actions"]
         
         for action in actions:
+            # 단축키 시퀀스
             if isinstance(action, list):
                 pyautogui.hotkey(*action)
-            elif action == "launch_vscode":
+                continue
+
+            # 대기 (예: "wait_1500" -> 1.5초 대기)
+            if isinstance(action, str) and action.startswith("wait_"):
+                try:
+                    delay_ms = int(action.split("_", 1)[1])
+                    time.sleep(max(delay_ms, 0) / 1000.0)
+                except Exception:
+                    pass
+                continue
+
+            # URL 열기 (기본 브라우저 또는 설정된 브라우저)
+            if isinstance(action, str) and action.startswith("open_url:"):
+                url = action.split(":", 1)[1].strip()
+                try:
+                    if "browser" in self.apps:
+                        subprocess.run(["open", "-a", self.apps["browser"], url], check=True)
+                    else:
+                        subprocess.run(["open", url], check=True)
+                except subprocess.CalledProcessError:
+                    st.error(f"URL 열기 실패: {url}")
+                continue
+
+            # 앱 실행들
+            if action == "launch_vscode":
                 self.launch_app("vscode")
-            elif action == "launch_browser":
+                continue
+            if action == "launch_browser":
                 self.launch_app("browser")
-            elif action == "launch_terminal":
+                continue
+            if action == "launch_terminal":
                 self.launch_app("terminal")
-            elif action == "system_start":
+                continue
+            if action == "launch_keynote":
+                self.launch_app("keynote")
+                continue
+            if action == "launch_music":
+                self.launch_app("music")
+                continue
+
+            # 키노트 프레젠테이션 제어
+            if action == "start_slideshow":
+                os.system('osascript -e "tell application \"Keynote\" to activate"')
+                os.system('osascript -e "tell application \"System Events\" to keystroke \"p\" using {command down, option down}"')
+                continue
+
+            # 음악 제어 (Apple Music)
+            if action == "music_play_pause":
+                os.system('osascript -e "tell application \"Music\" to playpause"')
+                continue
+            if action == "music_next":
+                os.system('osascript -e "tell application \"Music\" to next track"')
+                continue
+            if action == "music_prev":
+                os.system('osascript -e "tell application \"Music\" to previous track"')
+                continue
+            if action == "music_pause":
+                os.system('osascript -e "tell application \"Music\" to pause"')
+                continue
+
+            # 시스템 제어
+            if action == "volume_up":
+                os.system('osascript -e "set volS to output volume of (get volume settings)" -e "set volume output volume (min of {(volS + 10), 100})"')
+                continue
+            if action == "volume_down":
+                os.system('osascript -e "set volS to output volume of (get volume settings)" -e "set volume output volume (max of {(volS - 10), 0})"')
+                continue
+            if action == "volume_mute":
+                os.system('osascript -e "set volume with output muted"')
+                continue
+            if action == "mission_control":
+                pyautogui.hotkey("ctrl", "up")
+                continue
+            if action == "screenshot":
+                pyautogui.hotkey("shift", "command", "4")
+                continue
+
+            if action == "system_start":
                 st.success("시스템이 시작되었습니다!")
-            else:
-                pyautogui.press(action)
+                continue
+
+            # 단일 키 입력 기본값
+            pyautogui.press(action)
         
         # 음성 피드백 (Mac OS)
         if "voice_feedback" in command_info:

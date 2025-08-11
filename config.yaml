@@ -1,35 +1,44 @@
 gestures:
-  fist: # ✊ 주먹
-    name: "정지"
-    command: "stop"
-    voice_feedback: "명령 정지"
+  peace: # ✌️ V자 → 프레젠테이션 시작
+    name: "프레젠테이션 시작"
+    command: "start_preso"
+    voice_feedback: "프레젠테이션 시작"
     actions:
-      - "space" # 재생 정지
-  palm: # ✋ 손바닥
-    name: "실행"
-    command: "execute"
-    voice_feedback: "명령 실행"
+      - "launch_keynote"
+      - "wait_1500"
+      - "start_slideshow"
+
+  palm: # ✋ 손바닥 → 다음 슬라이드
+    name: "다음 슬라이드"
+    command: "next_slide"
+    voice_feedback: "다음 슬라이드"
     actions:
-      - ["right"] # 다음 슬라이드
-  point: # 👉 손가락 가리키기
-    name: "선택"
-    command: "select"
-    voice_feedback: "선택 완료"
+      - ["right"]
+
+  point: # 👉 손가락 가리키기 → 미션 컨트롤
+    name: "미션 컨트롤"
+    command: "mission_control"
+    voice_feedback: "미션 컨트롤"
     actions:
-      - ["alt", "tab"] # 창 전환
-  peace: # ✌️ V자
-    name: "VSCode 실행"
-    command: "start_vscode"
-    voice_feedback: "VS Code 실행"
-    actions:
-      - "launch_vscode"
-  l_shape: # 👆 L자 모양
-    name: "브라우저 실행"
-    command: "start_browser"
-    voice_feedback: "브라우저 실행"
+      - "mission_control"
+
+  fist: # ✊ 주먹 → 웹사이트 열기
+    name: "웹사이트 열기"
+    command: "open_site"
+    voice_feedback: "웹사이트 실행"
     actions:
       - "launch_browser"
-  ok_sign: # 👌 OK 사인
+      - "open_url:https://www.google.com/" # 원하는 URL로 교체
+
+  l_shape: # 👆 L자 → 브라우저로 데모 페이지 열기
+    name: "데모 사이트 열기"
+    command: "open_demo"
+    voice_feedback: "데모 사이트 실행"
+    actions:
+      - "launch_browser"
+      - "open_url:https://example.com" # 발표 URL로 교체
+
+  ok_sign: # 👌 OK 사인 → 터미널 실행
     name: "터미널 실행"
     command: "start_terminal"
     voice_feedback: "터미널 실행"
@@ -58,3 +67,5 @@ apps:
   vscode: "/Applications/Visual Studio Code.app"
   browser: "/Applications/Google Chrome.app" # 또는 Safari.app
   terminal: "/System/Applications/Utilities/Terminal.app"
+  keynote: "/Applications/Keynote.app"
+  music: "/System/Applications/Music.app" # macOS 버전에 따라 "/Applications/Music.app" 일 수 있음
